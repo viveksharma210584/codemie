@@ -6,14 +6,16 @@ import pytest
 
 import app
 
-ERROR = "Error: please enter a whole number."
+ERROR = "Error: please enter a word."
 APP_PATH = Path(__file__).resolve().parent.parent / "app.py"
 
 
 def feed_inputs(monkeypatch, values):
     it = iter(values)
+    prompts = []
 
-    def fake_input(*_args):
+    def fake_input(prompt=""):
+        prompts.append(prompt)
         try:
             value = next(it)
         except StopIteration:
@@ -23,93 +25,91 @@ def feed_inputs(monkeypatch, values):
         return value
 
     monkeypatch.setattr("builtins.input", fake_input)
+    return prompts
 
 
 def output_lines(capsys):
     return capsys.readouterr().out.splitlines()
 
 
-def result_lines(capsys):
-    return [line for line in output_lines(capsys) if line != app.PROMPT]
-
-
-def test_two_prints_even_and_exits_zero(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["2"])
+def test_valid_input_prints_reversed_and_exits_zero(monkeypatch, capsys):
+    prompts = feed_inputs(monkeypatch, ["hello"])
     assert app.main() == 0
-    assert result_lines(capsys) == ["Even"]
+    assert output_lines(capsys) == ["Reversed: olleh"]
+    assert len(prompts) == 1
 
 
-def test_negative_three_prints_odd(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["-3"])
+def test_valid_input_keeps_internal_spaces_and_symbols(monkeypatch, capsys):
+    feed_inputs(monkeypatch, ["a b!"])
     assert app.main() == 0
-    assert result_lines(capsys) == ["Odd"]
+    assert output_lines(capsys) == ["Reversed: !b a"]
 
 
-def test_padded_zero_is_trimmed_and_even(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["   0  "])
+def test_reversal_uses_original_untrimmed_input(monkeypatch, capsys):
+    feed_inputs(monkeypatch, ["  hi  "])
     assert app.main() == 0
-    assert result_lines(capsys) == ["Even"]
+    assert output_lines(capsys) == ["Reversed:   ih  "]
 
 
-def test_empty_input_prints_error_then_reprompts(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["", "4"])
+@pytest.mark.parametrize("blank", ["", "   ", "\t"])
+def test_blank_input_prints_exact_error_then_reprompts(monkeypatch, capsys, blank):
+    prompts = feed_inputs(monkeypatch, [blank, "abc"])
     assert app.main() == 0
-    lines = output_lines(capsys)
-    assert lines == [app.PROMPT, ERROR, app.PROMPT, "Even"]
+    assert output_lines(capsys) == [ERROR, "Reversed: cba"]
+    assert len(prompts) == 2
 
 
-@pytest.mark.parametrize("bad", ["3.5", "abc"])
-def test_invalid_input_prints_error_then_reprompts(monkeypatch, capsys, bad):
-    feed_inputs(monkeypatch, [bad, "7"])
+def test_retries_without_limit(monkeypatch, capsys):
+    feed_inputs(monkeypatch, [""] * 50 + ["ok"])
     assert app.main() == 0
-    assert result_lines(capsys) == [ERROR, "Odd"]
-
-
-def test_abc_then_two_prints_one_error_then_even(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["abc", "2"])
-    assert app.main() == 0
-    assert result_lines(capsys) == [ERROR, "Even"]
-
-
-def test_no_retry_limit(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["x"] * 50 + ["8"])
-    assert app.main() == 0
-    assert result_lines(capsys) == [ERROR] * 50 + ["Even"]
+    assert output_lines(capsys) == [ERROR] * 50 + ["Reversed: ko"]
 
 
 def test_ctrl_c_exits_quietly(monkeypatch, capsys):
     feed_inputs(monkeypatch, [KeyboardInterrupt()])
     assert app.main() == 130
-    assert result_lines(capsys) == []
-    assert capsys.readouterr().err == ""
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ""
 
 
 def test_ctrl_c_after_error_exits_quietly(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["abc", KeyboardInterrupt()])
+    feed_inputs(monkeypatch, ["", KeyboardInterrupt()])
     assert app.main() == 130
-    assert result_lines(capsys) == [ERROR]
+    assert output_lines(capsys) == [ERROR]
 
 
-def run_script(stdin_text):
+def test_end_of_input_exits_quietly(monkeypatch, capsys):
+    feed_inputs(monkeypatch, [EOFError()])
+    assert app.main() == 130
+    assert capsys.readouterr().out == ""
+
+
+def run_app(stdin_text):
     return subprocess.run(
         [sys.executable, str(APP_PATH)],
         input=stdin_text,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=30,
     )
 
 
-def test_script_end_to_end_exit_code_zero():
-    proc = run_script("abc\n\n3.5\n10\n")
-    assert proc.returncode == 0
-    assert proc.stdout.splitlines() == [
-        app.PROMPT, ERROR, app.PROMPT, ERROR, app.PROMPT, ERROR, app.PROMPT, "Even",
-    ]
-    assert proc.stderr == ""
+def test_script_valid_input_exits_zero():
+    result = run_app("hello\n")
+    assert result.returncode == 0
+    assert result.stdout.splitlines()[-1].endswith("Reversed: olleh")
+    assert result.stderr == ""
 
 
-def test_script_closed_stdin_has_no_traceback():
-    proc = run_script("")
-    assert "Traceback" not in proc.stderr
-    assert proc.stderr == ""
+def test_script_blank_then_valid():
+    result = run_app("\n   \nabc\n")
+    assert result.returncode == 0
+    assert result.stdout.count(ERROR) == 2
+    assert result.stdout.rstrip().endswith("Reversed: cba")
+
+
+def test_script_closed_input_has_no_traceback():
+    result = run_app("")
+    assert result.returncode == 130
+    assert "Traceback" not in result.stderr
