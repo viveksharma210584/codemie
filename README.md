@@ -42,7 +42,7 @@ pytest
 Example:
 
 ```
-Enter text:
+Enter text: 
 Error: please enter a word.
 Enter text: a b!
 Reversed: !b a
