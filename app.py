@@ -1,19 +1,17 @@
-from parity import parity, parse_int
+from reverser import is_blank, reverse_text
 
-PROMPT = "Enter a whole number:"
-ERROR_MESSAGE = "Error: please enter a whole number."
+PROMPT = "Enter text: "
+ERROR_MESSAGE = "Error: please enter a word."
 
 
 def main() -> int:
     try:
         while True:
-            print(PROMPT)
-            try:
-                n = parse_int(input())
-            except ValueError:
+            text = input(PROMPT)
+            if is_blank(text):
                 print(ERROR_MESSAGE)
                 continue
-            print(parity(n))
+            print(f"Reversed: {reverse_text(text)}")
             return 0
     except (KeyboardInterrupt, EOFError):
         return 130

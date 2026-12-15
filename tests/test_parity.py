@@ -72,3 +72,38 @@ def test_parse_int_rejects_decimal():
 def test_parse_int_rejects_letters():
     with pytest.raises(ValueError):
         parse_int("abc")
+
+
+# --- additional edge cases ---
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [("\t5\n", 5), ("  -12  ", -12), ("+0", 0), ("-0", 0), ("007", 7), ("2\n", 2)],
+)
+def test_parse_int_edge_valid(text, expected):
+    assert parse_int(text) == expected
+
+
+@pytest.mark.parametrize("text", ["1\n2", "0x10", "1.0", ".5", "5.", "NaN", "inf", "３"])
+def test_parse_int_edge_invalid(text):
+    with pytest.raises(ValueError):
+        parse_int(text)
+
+
+@pytest.mark.parametrize("value", [None, 3, 3.5, b"3"])
+def test_parse_int_rejects_non_string(value):
+    with pytest.raises(ValueError):
+        parse_int(value)
+
+
+def test_parse_int_returns_int_type():
+    assert type(parse_int(" 12 ")) is int
+
+
+@pytest.mark.parametrize("n, expected", [(10**30, "Even"), (10**30 + 1, "Odd"), (-(10**30) - 1, "Odd")])
+def test_parity_very_large_numbers(n, expected):
+    assert parity(n) == expected
+
+
+def test_parity_returns_exact_strings_only():
+    assert {parity(n) for n in range(-5, 6)} == {"Even", "Odd"}
