@@ -1,84 +1,228 @@
 {
   "version": "2.0.0",
   "inputs": [
-    { "id": "storyKey", "type": "promptString", "description": "Jira story key (e.g. EPMCDMETST-79500)" },
-    { "id": "message", "type": "promptString", "description": "Commit message (without the story key)", "default": "fix findings" }
+    {
+      "id": "storyKey",
+      "type": "promptString",
+      "description": "Jira story key (e.g. EPMCDMETST-79500)"
+    },
+    {
+      "id": "message",
+      "type": "promptString",
+      "description": "Commit message (without the story key)",
+      "default": "fix findings"
+    }
   ],
   "tasks": [
     {
       "label": "SDLC 1: Start story (checkout feature branch)",
       "type": "shell",
-      "command": "git fetch origin; if (git ls-remote --heads origin feature/${input:storyKey}) { git checkout -B feature/${input:storyKey} origin/feature/${input:storyKey} } else { git checkout -B feature/${input:storyKey} origin/main }; git status",
-      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "command": "git fetch origin; if (git ls-remote --heads origin feature/${input:storyKey}) { git checkout -B feature/${input:storyKey} origin/feature/${input:storyKey} } else { git checkout -B feature/${input:storyKey} origin/main }; git pull; git status",
+      "options": {
+        "shell": {
+          "executable": "powershell.exe",
+          "args": [
+            "-NoProfile",
+            "-Command"
+          ]
+        }
+      },
       "problemMatcher": []
     },
     {
       "label": "SDLC 2: Implement story with Claude Code",
       "type": "shell",
       "command": "codemie-claude.cmd \"/implement ${input:storyKey}\"",
-      "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } },
-      "presentation": { "focus": true, "panel": "dedicated" },
+      "options": {
+        "shell": {
+          "executable": "cmd.exe",
+          "args": [
+            "/d",
+            "/c"
+          ]
+        }
+      },
+      "presentation": {
+        "focus": true,
+        "panel": "dedicated"
+      },
       "problemMatcher": []
     },
     {
       "label": "SDLC 3: Run tests",
       "type": "shell",
       "command": "python -m pytest -v",
-      "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } },
+      "options": {
+        "shell": {
+          "executable": "cmd.exe",
+          "args": [
+            "/d",
+            "/c"
+          ]
+        }
+      },
       "group": "test",
       "problemMatcher": []
     },
     {
       "label": "SDLC 4: Commit, push and open PR",
       "type": "shell",
-      "command": "git add -A; git commit -m \"${input:storyKey}: implement story\"; git push -u origin feature/${input:storyKey}; gh pr create --base main --head feature/${input:storyKey} --title \"${input:storyKey}: implement story\" --body \"Story: ${input:storyKey}\"; if ($LASTEXITCODE -ne 0) { gh pr view feature/${input:storyKey} --web }",
-      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "command": "git add -A; git commit -m '${input:storyKey}: implement story'; git push -u origin feature/${input:storyKey}; if (Get-Command gh -ErrorAction SilentlyContinue) { gh pr create --base main --head feature/${input:storyKey} --title '${input:storyKey}: implement story' --body 'Story: ${input:storyKey}'; if ($LASTEXITCODE -ne 0) { gh pr view feature/${input:storyKey} --web } } else { Write-Host 'GitHub CLI (gh) not installed - opening the PR page in your browser'; Start-Process 'https://github.com/viveksharma210584/codemie/compare/main...feature/${input:storyKey}?expand=1' }",
+      "options": {
+        "shell": {
+          "executable": "powershell.exe",
+          "args": [
+            "-NoProfile",
+            "-Command"
+          ]
+        }
+      },
       "problemMatcher": []
     },
     {
       "label": "SDLC 5: Fix review comments with Claude Code",
       "type": "shell",
       "command": "codemie-claude.cmd \"/fix-review ${input:storyKey}\"",
-      "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } },
-      "presentation": { "focus": true, "panel": "dedicated" },
+      "options": {
+        "shell": {
+          "executable": "cmd.exe",
+          "args": [
+            "/d",
+            "/c"
+          ]
+        }
+      },
+      "presentation": {
+        "focus": true,
+        "panel": "dedicated"
+      },
       "problemMatcher": []
     },
     {
       "label": "SDLC 6: Write tests and CI with Claude Code",
       "type": "shell",
       "command": "codemie-claude.cmd \"/write-tests ${input:storyKey}\"",
-      "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } },
-      "presentation": { "focus": true, "panel": "dedicated" },
+      "options": {
+        "shell": {
+          "executable": "cmd.exe",
+          "args": [
+            "/d",
+            "/c"
+          ]
+        }
+      },
+      "presentation": {
+        "focus": true,
+        "panel": "dedicated"
+      },
       "problemMatcher": []
     },
     {
       "label": "SDLC 7: Commit and push changes",
       "type": "shell",
-      "command": "git add -A; git commit -m \"${input:storyKey}: ${input:message}\"; git push",
-      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "command": "git add -A; git commit -m '${input:storyKey}: ${input:message}'; git push",
+      "options": {
+        "shell": {
+          "executable": "powershell.exe",
+          "args": [
+            "-NoProfile",
+            "-Command"
+          ]
+        }
+      },
       "problemMatcher": []
     },
     {
       "label": "SDLC 8: Watch CI checks on the PR",
       "type": "shell",
       "command": "gh pr checks feature/${input:storyKey} --watch",
-      "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } },
+      "options": {
+        "shell": {
+          "executable": "cmd.exe",
+          "args": [
+            "/d",
+            "/c"
+          ]
+        }
+      },
       "problemMatcher": []
     },
     {
       "label": "SDLC 9: Write deployment runbook with Claude Code",
       "type": "shell",
       "command": "codemie-claude.cmd \"/deploy-runbook ${input:storyKey}\"",
-      "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } },
-      "presentation": { "focus": true, "panel": "dedicated" },
+      "options": {
+        "shell": {
+          "executable": "cmd.exe",
+          "args": [
+            "/d",
+            "/c"
+          ]
+        }
+      },
+      "presentation": {
+        "focus": true,
+        "panel": "dedicated"
+      },
       "problemMatcher": []
     },
     {
       "label": "SDLC 10: Deploy locally (venv, install, test, run)",
       "type": "shell",
       "command": "if (-not (Test-Path .venv)) { python -m venv .venv }; .\\.venv\\Scripts\\python.exe -m pip install --upgrade pip; if (Test-Path requirements.txt) { .\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt }; .\\.venv\\Scripts\\python.exe -m pytest -v; if ($LASTEXITCODE -eq 0) { $entry = @('app.py','main.py','src\\app.py') | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($entry) { Write-Host \"Starting $entry\"; .\\.venv\\Scripts\\python.exe $entry } else { Write-Host 'No app.py/main.py/src\\app.py found - start the app as the README says.' } } else { Write-Host 'Tests failed - not starting the app.' }",
-      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"] } },
-      "presentation": { "focus": true, "panel": "dedicated" },
+      "options": {
+        "shell": {
+          "executable": "powershell.exe",
+          "args": [
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command"
+          ]
+        }
+      },
+      "presentation": {
+        "focus": true,
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SDLC 11: Write documentation with Claude Code",
+      "type": "shell",
+      "command": "codemie-claude.cmd \"/write-docs ${input:storyKey}\"",
+      "options": {
+        "shell": {
+          "executable": "cmd.exe",
+          "args": [
+            "/d",
+            "/c"
+          ]
+        }
+      },
+      "presentation": {
+        "focus": true,
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "SDLC 12: Fix problems with Claude Code (paste findings or test errors)",
+      "type": "shell",
+      "command": "echo Paste the review findings or test errors into Notepad, save and close it. & start /wait notepad \"%USERPROFILE%\\sdlc-fix-input.txt\" & codemie-claude.cmd \"/fix-issues ${input:storyKey} %USERPROFILE%\\sdlc-fix-input.txt\"",
+      "options": {
+        "shell": {
+          "executable": "cmd.exe",
+          "args": [
+            "/d",
+            "/c"
+          ]
+        }
+      },
+      "presentation": {
+        "focus": true,
+        "panel": "dedicated"
+      },
       "problemMatcher": []
     }
   ]
