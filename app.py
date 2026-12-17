@@ -1,23 +1,20 @@
-from parity import parity, parse_int
+from upper import is_blank, to_upper
 
-PROMPT = "Enter a whole number:"
-ERROR_MESSAGE = "Error: please enter a whole number."
+ERROR_MESSAGE = "Error: please enter a sentence."
 
 
-def main() -> int:
-    try:
-        while True:
-            print(PROMPT)
-            try:
-                n = parse_int(input())
-            except ValueError:
-                print(ERROR_MESSAGE)
-                continue
-            print(parity(n))
-            return 0
-    except (KeyboardInterrupt, EOFError):
-        return 130
+def main() -> None:
+    while True:
+        try:
+            line = input()
+        except (KeyboardInterrupt, EOFError):
+            return
+        if is_blank(line):
+            print(ERROR_MESSAGE)
+            continue
+        print(f"Upper: {to_upper(line)}")
+        return
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
