@@ -6,7 +6,7 @@ import pytest
 
 import app
 
-ERROR = "Error: please enter a whole number."
+ERROR = "Error: please enter a sentence."
 APP_PATH = Path(__file__).resolve().parent.parent / "app.py"
 
 
@@ -29,65 +29,49 @@ def output_lines(capsys):
     return capsys.readouterr().out.splitlines()
 
 
-def result_lines(capsys):
-    return [line for line in output_lines(capsys) if line != app.PROMPT]
+def test_success_prints_upper_line_and_exits(monkeypatch, capsys):
+    feed_inputs(monkeypatch, ["hello world"])
+    app.main()
+    assert output_lines(capsys) == ["Upper: HELLO WORLD"]
 
 
-def test_two_prints_even_and_exits_zero(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["2"])
-    assert app.main() == 0
-    assert result_lines(capsys) == ["Even"]
+def test_input_is_trimmed(monkeypatch, capsys):
+    feed_inputs(monkeypatch, ["   hello world   "])
+    app.main()
+    assert output_lines(capsys) == ["Upper: HELLO WORLD"]
 
 
-def test_negative_three_prints_odd(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["-3"])
-    assert app.main() == 0
-    assert result_lines(capsys) == ["Odd"]
+def test_digits_symbols_and_inner_spaces_are_kept(monkeypatch, capsys):
+    feed_inputs(monkeypatch, ["a 1! b"])
+    app.main()
+    assert output_lines(capsys) == ["Upper: A 1! B"]
 
 
-def test_padded_zero_is_trimmed_and_even(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["   0  "])
-    assert app.main() == 0
-    assert result_lines(capsys) == ["Even"]
-
-
-def test_empty_input_prints_error_then_reprompts(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["", "4"])
-    assert app.main() == 0
-    lines = output_lines(capsys)
-    assert lines == [app.PROMPT, ERROR, app.PROMPT, "Even"]
-
-
-@pytest.mark.parametrize("bad", ["3.5", "abc"])
-def test_invalid_input_prints_error_then_reprompts(monkeypatch, capsys, bad):
-    feed_inputs(monkeypatch, [bad, "7"])
-    assert app.main() == 0
-    assert result_lines(capsys) == [ERROR, "Odd"]
-
-
-def test_abc_then_two_prints_one_error_then_even(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["abc", "2"])
-    assert app.main() == 0
-    assert result_lines(capsys) == [ERROR, "Even"]
+@pytest.mark.parametrize("blank", ["", "   ", "\t"])
+def test_blank_input_prints_error_then_reprompts(monkeypatch, capsys, blank):
+    feed_inputs(monkeypatch, [blank, "ok"])
+    app.main()
+    assert output_lines(capsys) == [ERROR, "Upper: OK"]
 
 
 def test_no_retry_limit(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["x"] * 50 + ["8"])
-    assert app.main() == 0
-    assert result_lines(capsys) == [ERROR] * 50 + ["Even"]
+    feed_inputs(monkeypatch, [""] * 50 + ["done"])
+    app.main()
+    assert output_lines(capsys) == [ERROR] * 50 + ["Upper: DONE"]
 
 
 def test_ctrl_c_exits_quietly(monkeypatch, capsys):
     feed_inputs(monkeypatch, [KeyboardInterrupt()])
-    assert app.main() == 130
-    assert result_lines(capsys) == []
-    assert capsys.readouterr().err == ""
+    app.main()
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ""
 
 
-def test_ctrl_c_after_error_exits_quietly(monkeypatch, capsys):
-    feed_inputs(monkeypatch, ["abc", KeyboardInterrupt()])
-    assert app.main() == 130
-    assert result_lines(capsys) == [ERROR]
+def test_ctrl_c_after_error_prints_nothing_more(monkeypatch, capsys):
+    feed_inputs(monkeypatch, ["  ", KeyboardInterrupt()])
+    app.main()
+    assert output_lines(capsys) == [ERROR]
 
 
 def run_script(stdin_text):
@@ -100,16 +84,14 @@ def run_script(stdin_text):
     )
 
 
-def test_script_end_to_end_exit_code_zero():
-    proc = run_script("abc\n\n3.5\n10\n")
+def test_script_end_to_end():
+    proc = run_script("   \nhello world\n")
     assert proc.returncode == 0
-    assert proc.stdout.splitlines() == [
-        app.PROMPT, ERROR, app.PROMPT, ERROR, app.PROMPT, ERROR, app.PROMPT, "Even",
-    ]
+    assert proc.stdout.splitlines() == [ERROR, "Upper: HELLO WORLD"]
     assert proc.stderr == ""
 
 
 def test_script_closed_stdin_has_no_traceback():
     proc = run_script("")
-    assert "Traceback" not in proc.stderr
     assert proc.stderr == ""
+    assert proc.stdout == ""
